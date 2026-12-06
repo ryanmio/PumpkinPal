@@ -1,8 +1,5 @@
 # PumpkinPal: An Open-Source Pumpkin OTT Weight Calculator App 
 
-> [!NOTE]
-> **This project is archived and no longer maintained.** The live site at pumpkinpal.app is offline and the dependencies are out of date. The code is kept here for reference and a possible future revival.
-
 [![Live Web App](https://img.shields.io/badge/-Live%20Web%20App-80876E?style=for-the-badge&logo=Canonical&logoColor=white)](https://pumpkinpal.app)
 [![Demo Account](https://img.shields.io/badge/-Demo%20Account-80876E?style=for-the-badge&logo=OpenAccess&logoColor=white)](https://pumpkinpal.app/login/?demo=true)
 
