@@ -10,12 +10,12 @@ const createDOMPurify = require('dompurify');
 initializeApp();
 
 // Utility functions for unit conversion
-function convertKgToLbs(kg) {
-  return parseFloat((kg * 2.20462).toFixed(2));
-}
-
 function convertCmToIn(cm) {
   return parseFloat((cm / 2.54).toFixed(2));
+}
+
+function convertInToCm(inches) {
+  return parseFloat((inches * 2.54).toFixed(2));
 }
 
 exports.exportData = functions.https.onRequest((req, res) => {
@@ -64,12 +64,15 @@ exports.exportData = functions.https.onRequest((req, res) => {
                 let data = doc.data();
                 console.log(`Processing measurement data: ${JSON.stringify(data)}`);
 
-                // Convert units if necessary
-                if (userPreferredUnit === 'in') {
-                  data.estimatedWeight = convertKgToLbs(data.estimatedWeight);
-                  data.endToEnd = convertCmToIn(data.endToEnd);
-                  data.sideToSide = convertCmToIn(data.sideToSide);
-                  data.circumference = convertCmToIn(data.circumference);
+                // Express lengths in the user's preferred unit. Each measurement
+                // records the unit it was entered in; estimatedWeight is always lbs.
+                const storedUnit = data.measurementUnit;
+                if ((userPreferredUnit === 'in' || userPreferredUnit === 'cm') && storedUnit && storedUnit !== userPreferredUnit) {
+                  const convert = userPreferredUnit === 'in' ? convertCmToIn : convertInToCm;
+                  data.endToEnd = convert(parseFloat(data.endToEnd));
+                  data.sideToSide = convert(parseFloat(data.sideToSide));
+                  data.circumference = convert(parseFloat(data.circumference));
+                  data.measurementUnit = userPreferredUnit;
                 }
 
                 data.date = new Date(data.timestamp.seconds * 1000).toLocaleDateString('en-US', { timeZone: req.query.timeZone });

@@ -266,7 +266,7 @@ function Dashboard() {
                               <div className="flex items-center justify-between">
                                 <p>Latest OTT:</p>
                                 <Link href={`/pumpkin/${pumpkin.id}`} className="text-[#404337] hover:underline">
-                                  {pumpkin.latestMeasurement.circumference + pumpkin.latestMeasurement.endToEnd + pumpkin.latestMeasurement.sideToSide} {pumpkin.latestMeasurement.measurementUnit}
+                                  {Math.round((parseFloat(pumpkin.latestMeasurement.circumference) + parseFloat(pumpkin.latestMeasurement.endToEnd) + parseFloat(pumpkin.latestMeasurement.sideToSide)) * 2) / 2} {pumpkin.latestMeasurement.measurementUnit}
                                 </Link>
                               </div>
                               <div className="my-2">
