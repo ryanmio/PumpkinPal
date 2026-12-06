@@ -4,7 +4,6 @@ module.exports = {
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
     './public/index.html', // Keeping the public index.html for global styles
-    'node_modules/flowbite-react/**/*.{js,jsx,ts,tsx}', // Flowbite source paths
   ],
   theme: {
     extend: {

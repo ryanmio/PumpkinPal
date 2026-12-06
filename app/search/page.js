@@ -1,7 +1,7 @@
 'use client'
 // app/search/page.js
 import React, { useContext, useEffect, useState } from 'react';
-import algoliasearch from 'algoliasearch/lite';
+import { liteClient as algoliasearch } from 'algoliasearch/lite';
 import { SearchBox, Hits, Configure } from 'react-instantsearch'; 
 import { useRouter } from 'next/navigation';
 import { GrowerContext } from '../../contexts/GrowerContext';

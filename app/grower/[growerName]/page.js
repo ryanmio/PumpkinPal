@@ -1,7 +1,7 @@
 'use server'
 // app/grower/[growerName]/page.js
 import React, { lazy, Suspense } from 'react';
-import admin from '../../../lib/firebaseAdmin';
+import { getAdminDb } from '../../../lib/firebaseAdmin';
 import fetchPumpkins from '../../utilities/fetchPumpkins';
 import Header from './Header';
 import SummarySection from './SummarySection';
@@ -9,7 +9,7 @@ const TableSection = lazy(() => import('./TableSection'));
 
 export async function generateMetadata({ params }) {
   const growerName = decodeURIComponent(params.growerName);
-  const db = admin.firestore();
+  const db = getAdminDb();
   let metadata = {};
 
   try {
@@ -73,7 +73,7 @@ export async function generateMetadata({ params }) {
 export default async function GrowerStatsProfile({ params }) {
   // Decode the growerName parameter
   const growerName = decodeURIComponent(params.growerName);
-  const db = admin.firestore();
+  const db = getAdminDb();
 
   let growerData = {};
   let pumpkins = [];
