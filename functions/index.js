@@ -1,11 +1,13 @@
-const functions = require('firebase-functions');
-const admin = require('firebase-admin');
+const functions = require('firebase-functions/v1');
+const { initializeApp } = require('firebase-admin/app');
+const { getFirestore } = require('firebase-admin/firestore');
+const { getAuth } = require('firebase-admin/auth');
 const cors = require('cors')({ origin: true });
 const { Parser } = require('json2csv');
 const { JSDOM } = require('jsdom');
 const createDOMPurify = require('dompurify');
 
-admin.initializeApp();
+initializeApp();
 
 // Utility functions for unit conversion
 function convertKgToLbs(kg) {
@@ -27,13 +29,13 @@ exports.exportData = functions.https.onRequest((req, res) => {
 
     // Get the user ID from the token
     const idToken = req.headers.authorization.split('Bearer ')[1];
-    admin.auth().verifyIdToken(idToken)
+    getAuth().verifyIdToken(idToken)
       .then((decodedIdToken) => {
         const uid = decodedIdToken.uid;
         console.log(`User ID: ${uid} verified successfully`);
 
         // Fetch the user's data
-        const userRef = admin.firestore().doc(`Users/${uid}`);
+        const userRef = getFirestore().doc(`Users/${uid}`);
         userRef.get().then((doc) => {
           if (!doc.exists) {
             console.error('No user data found for UID:', uid);
@@ -48,7 +50,7 @@ exports.exportData = functions.https.onRequest((req, res) => {
 
           // Fetch the user's measurements
           const pumpkinId = req.query.pumpkinId; // Use req.query instead of req.params
-          const measurementsRef = admin.firestore().collection(`Users/${uid}/Pumpkins/${pumpkinId}/Measurements`);
+          const measurementsRef = getFirestore().collection(`Users/${uid}/Pumpkins/${pumpkinId}/Measurements`);
           measurementsRef.get()
             .then((snapshot) => {
               if (snapshot.empty) {
@@ -142,10 +144,10 @@ exports.exportAllData = functions.https.onRequest((req, res) => {
 
     const idToken = req.headers.authorization.split('Bearer ')[1];
 
-    admin.auth().verifyIdToken(idToken)
+    getAuth().verifyIdToken(idToken)
       .then((decodedIdToken) => {
         const uid = decodedIdToken.uid;
-        const db = admin.firestore();
+        const db = getFirestore();
         const pumpkinCollection = db.collection(`Users/${uid}/Pumpkins`);
 
         pumpkinCollection.get()
@@ -210,7 +212,7 @@ exports.exportAllData = functions.https.onRequest((req, res) => {
 
 // Triggered when a new user is added
 exports.countUserOnCreate = functions.firestore.document('Users/{userId}').onCreate(async (snap, context) => {
-    const counterRef = admin.firestore().doc('Stats/userStats');
+    const counterRef = getFirestore().doc('Stats/userStats');
     const counterSnap = await counterRef.get();
     const { userCount = 0 } = counterSnap.data() || {};
     return counterRef.set({ userCount: userCount + 1 }, { merge: true });
@@ -218,7 +220,7 @@ exports.countUserOnCreate = functions.firestore.document('Users/{userId}').onCre
 
 // Triggered when a user is deleted
 exports.countUserOnDelete = functions.firestore.document('Users/{userId}').onDelete(async (snap, context) => {
-    const counterRef = admin.firestore().doc('Stats/userStats');
+    const counterRef = getFirestore().doc('Stats/userStats');
     const counterSnap = await counterRef.get();
     const { userCount = 0 } = counterSnap.data() || {};
     return counterRef.set({ userCount: Math.max(userCount - 1, 0) }, { merge: true });
@@ -226,7 +228,7 @@ exports.countUserOnDelete = functions.firestore.document('Users/{userId}').onDel
 
 // Triggered when a new pumpkin is added
 exports.countPumpkinOnCreate = functions.firestore.document('Users/{userId}/Pumpkins/{pumpkinId}').onCreate(async (snap, context) => {
-    const counterRef = admin.firestore().doc('Stats/pumpkinStats');
+    const counterRef = getFirestore().doc('Stats/pumpkinStats');
     const counterSnap = await counterRef.get();
     const { pumpkinCount = 0 } = counterSnap.data() || {};
     return counterRef.set({ pumpkinCount: pumpkinCount + 1 }, { merge: true });
@@ -234,7 +236,7 @@ exports.countPumpkinOnCreate = functions.firestore.document('Users/{userId}/Pump
 
 // Triggered when a pumpkin is deleted
 exports.countPumpkinOnDelete = functions.firestore.document('Users/{userId}/Pumpkins/{pumpkinId}').onDelete(async (snap, context) => {
-    const counterRef = admin.firestore().doc('Stats/pumpkinStats');
+    const counterRef = getFirestore().doc('Stats/pumpkinStats');
     const counterSnap = await counterRef.get();
     const { pumpkinCount = 0 } = counterSnap.data() || {};
     return counterRef.set({ pumpkinCount: Math.max(pumpkinCount - 1, 0) }, { merge: true });
@@ -242,7 +244,7 @@ exports.countPumpkinOnDelete = functions.firestore.document('Users/{userId}/Pump
 
 // Triggered when a new measurement is added
 exports.countMeasurementOnCreate = functions.firestore.document('Users/{userId}/Pumpkins/{pumpkinId}/Measurements/{measurementId}').onCreate(async (snap, context) => {
-    const counterRef = admin.firestore().doc('Stats/measurementStats');
+    const counterRef = getFirestore().doc('Stats/measurementStats');
     const counterSnap = await counterRef.get();
     const { measurementCount = 0 } = counterSnap.data() || {};
     return counterRef.set({ measurementCount: measurementCount + 1 }, { merge: true });
@@ -250,7 +252,7 @@ exports.countMeasurementOnCreate = functions.firestore.document('Users/{userId}/
 
 // Triggered when a measurement is deleted
 exports.countMeasurementOnDelete = functions.firestore.document('Users/{userId}/Pumpkins/{pumpkinId}/Measurements/{measurementId}').onDelete(async (snap, context) => {
-    const counterRef = admin.firestore().doc('Stats/measurementStats');
+    const counterRef = getFirestore().doc('Stats/measurementStats');
     const counterSnap = await counterRef.get();
     const { measurementCount = 0 } = counterSnap.data() || {};
     return counterRef.set({ measurementCount: Math.max(measurementCount - 1, 0) }, { merge: true });
@@ -275,7 +277,7 @@ exports.renderSharedImage = functions.https.onRequest(async (req, res) => {
       }
 
 // Fetch the shared image document from Firestore
-const sharedImageDoc = await admin.firestore().doc(`SharedImages/${sharedImageId}`).get();
+const sharedImageDoc = await getFirestore().doc(`SharedImages/${sharedImageId}`).get();
 
 if (!sharedImageDoc.exists) {
     res.status(404).send('Shared image not found');
@@ -348,7 +350,7 @@ res.send(`
 
 // Worldwide Weigh-off Ranking (Lifetime and Yearly)
 async function calculateGlobalRankings() {
-    const db = admin.firestore();
+    const db = getFirestore();
     const pumpkinsCollection = db.collection('Stats_Pumpkins');
     const categories = ['overall', 'official', 'nonDmg', 'nonExh'];
 
@@ -470,7 +472,7 @@ exports.calculateGlobalRankings = functions.runWith({
 
 // State Ranking (Lifetime and Yearly)
 async function calculateStateRankings() {
-    const db = admin.firestore();
+    const db = getFirestore();
     const pumpkinsCollection = db.collection('Stats_Pumpkins');
     const categories = ['overall', 'official', 'nonDmg', 'nonExh'];
 
@@ -619,7 +621,7 @@ exports.calculateCountryRankings = functions.runWith({
 });
 
 async function calculateCountryRankings() {
-    const db = admin.firestore();
+    const db = getFirestore();
     const pumpkinsCollection = db.collection('Stats_Pumpkins');
     const categories = ['overall', 'official', 'nonDmg', 'nonExh'];
 
@@ -742,7 +744,7 @@ async function calculateCountryRankings() {
 
 // Lifetime Best Rank
 async function calculateLifetimeBestRank() {
-    const db = admin.firestore();
+    const db = getFirestore();
     const growersCollection = db.collection('Stats_Growers');
     const pumpkinsCollection = db.collection('Stats_Pumpkins');
     const categories = ['overall', 'official', 'nonDmg', 'nonExh'];
@@ -846,7 +848,7 @@ exports.calculateLifetimeBestRank = functions.runWith({
 
 // Contest Popularity Ranking (Lifetime and Yearly)
 async function calculateContestPopularityRanking() {
-    const db = admin.firestore();
+    const db = getFirestore();
     const contestsCollection = db.collection('Stats_Contests');
     const pumpkinsCollection = db.collection('Stats_Pumpkins');
 
@@ -945,7 +947,7 @@ exports.calculateContestPopularityRanking = functions.runWith({
 
 // Site Records
 async function calculateSiteRecords() {
-    const db = admin.firestore();
+    const db = getFirestore();
     const pumpkinsCollection = db.collection('Stats_Pumpkins');
     const contestsCollection = db.collection('Stats_Contests');
 
@@ -1023,7 +1025,7 @@ exports.calculateSiteRecords = functions.runWith({
 
 // Calculate grower metrics
 async function calculateGrowerMetrics() {
-    const db = admin.firestore();
+    const db = getFirestore();
     const growersCollection = db.collection('Stats_Growers');
     const pumpkinsCollection = db.collection('Stats_Pumpkins');
 
@@ -1103,7 +1105,7 @@ exports.calculateGrowerMetrics = functions.runWith({
 
 // Calculate Grower Rankings (Global, Country, State)
 async function calculateGrowerRankings() {
-    const db = admin.firestore();
+    const db = getFirestore();
     const growersCollection = db.collection('Stats_Growers');
     const pumpkinsCollection = db.collection('Stats_Pumpkins');
 
@@ -1187,7 +1189,7 @@ exports.calculateGrowerRankings = functions.runWith({
 
 // Calculate Site Stats
 async function calculateSiteStats() {
-    const db = admin.firestore();
+    const db = getFirestore();
     const contestsCollection = db.collection('Stats_Contests');
     const pumpkinsCollection = db.collection('Stats_Pumpkins');
     const sitesCollection = db.collection('Stats_Sites');
