@@ -100,3 +100,6 @@ functions/pumpkinpal-b60be-firebase-adminsdk-jtia5-63bbe231d8.json
 pumpkinpal-b60be-firebase-adminsdk-jtia5-e193545340.json
 Incentives.md
 /venv
+
+__pycache__/
+.venv-gpc/
