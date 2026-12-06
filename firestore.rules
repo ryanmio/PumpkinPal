@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Existing rule for the Users collection.
+    match /Users/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Existing rule for the Stats collection.
+    match /Stats/{stat} {
+      allow read: if true;
+    }
+
+    // New rule for the Stats_Growers collection.
+    match /Stats_Growers/{grower} {
+      allow read: if true;
+    }
+
+    // New rule for the Stats_Pumpkins collection.
+    match /Stats_Pumpkins/{pumpkin} {
+      allow read: if true;
+    }
+
+    // New rule for the Stats_Contests collection.
+    match /Stats_Contests/{contest} {
+      allow read: if true;
+    }
+
+    // New rule for the Stats_Sites collection.
+    match /Stats_Sites/{site} {
+      allow read: if true;
+    }
+
+    // Updated rule for the SharedImages collection.
+    match /SharedImages/{imageId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow update: if request.auth != null && request.auth.uid == resource.data.userId;
+    }
+  }
+}

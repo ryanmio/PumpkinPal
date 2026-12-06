@@ -1,0 +1,23 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Images live at UserImages/{pumpkinId}/{fileName}. The path has no user ID,
+    // so ownership is checked against Firestore: the pumpkin must exist under
+    // the signed-in user's own Users/{uid}/Pumpkins collection.
+    function ownsPumpkin(pumpkinId) {
+      return request.auth != null &&
+        firestore.exists(/databases/(default)/documents/Users/$(request.auth.uid)/Pumpkins/$(pumpkinId));
+    }
+
+    match /UserImages/{pumpkinId}/{fileName} {
+      allow get, delete: if ownsPumpkin(pumpkinId);
+      allow create, update: if ownsPumpkin(pumpkinId)
+        && request.resource.size < 20 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Everything else is denied. Images already shown in the app use tokenized
+    // download URLs, which keep working; the resize extension and Cloud Functions
+    // use the Admin SDK, which bypasses these rules.
+  }
+}
