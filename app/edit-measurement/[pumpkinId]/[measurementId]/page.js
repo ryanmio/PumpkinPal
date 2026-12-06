@@ -54,7 +54,7 @@ export default function EditMeasurement() {
         ott /= 2.54;  // Convert cm to inches
       }
       const weight = (((14.2 / (1 + 7.3 * Math.pow(2, -(ott) / 96))) ** 3 + (ott / 51) ** 2.91) - 8) * 0.993;
-      return weight.toFixed(2);  // round to 2 decimal places
+      return Math.max(0, parseFloat(weight.toFixed(2)));  // round to 2 decimals, never negative
     };
     const calculateOTT = () => {
       if(endToEnd && sideToSide && circumference) {
@@ -68,9 +68,9 @@ export default function EditMeasurement() {
       const estimatedWeight = calculateEstimatedWeight(endToEnd, sideToSide, circumference, measurementUnit);
       const measurementRef = doc(db, 'Users', auth.currentUser.uid, 'Pumpkins', pumpkinId, 'Measurements', measurementId);
       await updateDoc(measurementRef, {
-        endToEnd,
-        sideToSide,
-        circumference,
+        endToEnd: parseFloat(endToEnd),
+        sideToSide: parseFloat(sideToSide),
+        circumference: parseFloat(circumference),
         measurementUnit,
         estimatedWeight,
         timestamp: Timestamp.fromDate(measurementDate),

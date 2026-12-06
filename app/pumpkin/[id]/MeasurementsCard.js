@@ -246,19 +246,19 @@ const convertInToCm = (inches) => {
       id: 'gain',
       header: 'Gain',
       cell: ({ row }) => {
-        const unitLabel = userPreferredUnit === 'in' ? 'lbs' : 'kg'; // Assuming the unit conversion for weight is already handled
-        console.log("Displaying gain:", row.original.gain, unitLabel);
-        return `${row.original.gain.toFixed(2)} ${unitLabel}`;
+        const unitLabel = userPreferredUnit === 'in' ? 'lbs' : 'kg';
+        const gain = unitLabel === 'kg' ? row.original.gain * 0.453592 : row.original.gain; // gain is computed in lbs
+        return `${gain.toFixed(2)} ${unitLabel}`;
       },
     },
     {
       id: 'dailyGain',
       header: 'Daily Gain',
       cell: ({ row }) => {
-        const formattedDailyGain = row.original.dailyGain.toFixed(2);
-        const prefix = row.original.dailyGain >= 0 ? '+' : '';
-        console.log("Displaying dailyGain:", formattedDailyGain);
-        return `${prefix}${formattedDailyGain}`;
+        const unitLabel = userPreferredUnit === 'in' ? 'lbs' : 'kg';
+        const dailyGain = unitLabel === 'kg' ? row.original.dailyGain * 0.453592 : row.original.dailyGain; // computed in lbs/day
+        const prefix = dailyGain >= 0 ? '+' : '';
+        return `${prefix}${dailyGain.toFixed(2)} ${unitLabel}`;
       },
     },
     {
