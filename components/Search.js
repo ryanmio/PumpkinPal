@@ -1,7 +1,7 @@
 'use client'
 import React, { useContext, useState } from 'react';
-import algoliasearch from 'algoliasearch/lite';
-import { InstantSearch, Hits, connectSearchBox } from 'react-instantsearch-dom';
+import { liteClient as algoliasearch } from 'algoliasearch/lite';
+import { InstantSearch, Hits, useSearchBox } from 'react-instantsearch';
 import { useRouter } from 'next/navigation';
 import { GrowerContext } from '../contexts/GrowerContext';
 import { trackUserEvent, trackError, GA_ACTIONS, GA_CATEGORIES } from '../app/utilities/error-analytics';
@@ -23,20 +23,29 @@ const GrowerIcon = () => (
 );
 
 // Custom Search Box component optimized for mobile and desktop
-const SearchInput = ({ currentRefinement, refine }) => (
-  <div className="flex justify-center p-2 sm:p-4">
-    <input
-      type="search"
-      value={currentRefinement}
-      onChange={(event) => refine(event.currentTarget.value)}
-      placeholder="Search for growers, pumpkins, or sites..."
-      className="w-full max-w-lg rounded-md border border-gray-300 text-base sm:text-xl p-2"
-    />
-  </div>
-);
+const CustomSearchBox = ({ onQueryChange }) => {
+  const { query, refine } = useSearchBox();
+  const [inputValue, setInputValue] = useState(query);
 
-// Connect the custom SearchInput component to Algolia's search state
-const CustomSearchBox = connectSearchBox(SearchInput);
+  const handleChange = (event) => {
+    const value = event.currentTarget.value;
+    setInputValue(value);
+    refine(value);
+    onQueryChange(value);
+  };
+
+  return (
+    <div className="flex justify-center p-2 sm:p-4">
+      <input
+        type="search"
+        value={inputValue}
+        onChange={handleChange}
+        placeholder="Search for growers, pumpkins, or sites..."
+        className="w-full max-w-lg rounded-md border border-gray-300 text-base sm:text-xl p-2"
+      />
+    </div>
+  );
+};
 
 // Right arrow SVG component
 const RightArrowIcon = () => (
@@ -164,11 +173,6 @@ const Search = () => {
   const router = useRouter();
   const [searchState, setSearchState] = useState('');
 
-  // Function to handle search state changes
-  const onSearchStateChange = ({ query }) => {
-    setSearchState(query);
-  };
-
  // Function to navigate to the full results page with search terms
 const viewFullResults = () => {
   if (typeof searchState === 'string' && searchState.trim() !== '') {
@@ -182,12 +186,8 @@ const viewFullResults = () => {
 
   return (
     <div className="bg-f2eee3 text-36382e">
-      <InstantSearch
-        searchClient={searchClient}
-        indexName="AllTypes"
-        onSearchStateChange={onSearchStateChange} // Listen for changes in the search state
-      >
-        <CustomSearchBox />
+      <InstantSearch searchClient={searchClient} indexName="AllTypes">
+        <CustomSearchBox onQueryChange={setSearchState} />
         <Hits hitComponent={Hit} classNames={{
           root: 'p-5',
           list: 'flex flex-col',

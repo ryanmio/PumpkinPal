@@ -1,5 +1,4 @@
 // app/layout.js
-import dynamic from 'next/dynamic';
 import { Inter as FontSans } from "next/font/google"; 
 import 'chart.js/auto';
 import "./globals.css";
@@ -11,14 +10,7 @@ import { Toaster } from 'react-hot-toast';
 import { SpeedInsights } from "@vercel/speed-insights/next"
 import { generateMetadata } from './utilities/generateMetadata';
 
-// Dynamic import for Sidebar
-const Sidebar = dynamic(() => import('../components/Sidebar'), { ssr: false });
-
-// Dynamically import the initFacebookSdk function for client-side execution
-const initFacebookSdk = dynamic(
-  () => import('../app/utilities/facebookSdkInit'),
-  { ssr: false }
-);
+import ClientSidebar from '../components/ClientSidebar';
 
 // Google font
 const fontSans = FontSans({
@@ -30,9 +22,6 @@ const fontSans = FontSans({
 export const metadata = generateMetadata('Home'); // Example usage, you can customize the parameter based on the page
 
 export default function RootLayout({ children }) {
-  // Execute the Facebook SDK initialization function on the client side
-  initFacebookSdk();
-
   return (
     <html lang="en" className={fontSans.className}>
       <body>
@@ -41,7 +30,7 @@ export default function RootLayout({ children }) {
             <div className={`App flex flex-col min-h-screen`}>
               <UserProvider>
                 <GrowerContextProvider>
-                  <Sidebar />
+                  <ClientSidebar />
                   <Toaster /> {/* Toast notifications available throughout the app */}
                   <div className="main-content flex-grow">
                     {children}
