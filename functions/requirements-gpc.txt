@@ -1,0 +1,8 @@
+# For import_gpc_season.py (run locally, not deployed). nameparser 3.x changed its API.
+pandas
+beautifulsoup4
+nameparser==1.1.3
+fuzzywuzzy
+python-Levenshtein
+tqdm
+google-cloud-firestore
