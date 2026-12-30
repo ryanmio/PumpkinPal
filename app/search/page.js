@@ -54,9 +54,7 @@ const Hit = ({ hit }) => {
     switch (collectionType) {
       case 'Stats_Growers':
         setGrowerName(hit.objectID);
-        router.push(`/grower/${encodeURIComponent(hit.objectID)}`, undefined, {
-          state: { from: router.pathname }
-        });
+        router.push(`/grower/${encodeURIComponent(hit.objectID)}`);
         break;
       case 'Stats_Pumpkins':
         router.push(`/pumpkin-details/${encodeURIComponent(hit.objectID)}`);
