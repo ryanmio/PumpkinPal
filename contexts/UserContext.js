@@ -1,5 +1,6 @@
 'use client';
-import React, { createContext, useState, useEffect, useMemo } from 'react';
+
+import { createContext, useEffect, useMemo, useState } from 'react';
 import { auth, db } from '../firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import Spinner from '../components/ui/Spinner';
@@ -10,38 +11,39 @@ export const UserProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [growerId, setGrowerId] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [profileError, setProfileError] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged(async (userAuth) => {
-      if (userAuth) {
-        setUser(userAuth);
-        const userDoc = await getDoc(doc(db, 'Users', userAuth.uid));
-        if (userDoc.exists()) {
-          setGrowerId(userDoc.data().growerId);
-        }
-      } else {
-        setUser(null);
-        setGrowerId(null);
-      }
-      setLoading(false);
-    });
+    let version = 0;
+    const unsubscribe = auth.onAuthStateChanged(async nextUser => {
+      const request = ++version;
+      setUser(nextUser);
+      setGrowerId(null);
+      setProfileError(false);
+      setLoading(Boolean(nextUser));
+      if (!nextUser) return;
 
-    return () => unsubscribe();
+      try {
+        const snapshot = await getDoc(doc(db, 'Users', nextUser.uid));
+        if (request === version) setGrowerId(snapshot.data()?.growerId || null);
+      } catch {
+        if (request === version) setProfileError(true);
+      } finally {
+        if (request === version) setLoading(false);
+      }
+    });
+    return () => {
+      version++;
+      unsubscribe();
+    };
   }, []);
 
-  const contextValue = useMemo(() => ({ user, growerId, setGrowerId, loading }), [user, growerId, loading]);
+  const contextValue = useMemo(() => ({
+    user, growerId, setGrowerId, loading, profileError,
+  }), [user, growerId, loading, profileError]);
 
   if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
-        <Spinner />
-      </div>
-    );
+    return <div className="flex h-screen items-center justify-center"><Spinner /></div>;
   }
-
-  return (
-    <UserContext.Provider value={contextValue}>
-      {children}
-    </UserContext.Provider>
-  );
+  return <UserContext.Provider value={contextValue}>{children}</UserContext.Provider>;
 };

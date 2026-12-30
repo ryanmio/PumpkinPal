@@ -1,97 +1,54 @@
-'use client'
-// app/my-stats/page.js
-import React, { useContext, useState } from 'react';
-import { doc, updateDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
+'use client';
+
+import { useContext, useState, memo } from 'react';
+import Link from 'next/link';
 import { UserContext } from '../../contexts/UserContext';
 import Header from '../grower/[growerName]/Header';
 import SummarySection from '../grower/[growerName]/SummarySection';
 import TableSection from '../grower/[growerName]/TableSection';
 import GrowerSearch from './GrowerSearch';
 import Spinner from '../../components/ui/Spinner';
-import useGrowerData from '../../app/utilities/useGrowerDataHook';
-import { toast } from 'react-hot-toast';
-import Link from 'next/link';
-import { trackUserEvent, trackError, GA_ACTIONS, GA_CATEGORIES } from '../../app/utilities/error-analytics';
+import useGrowerData from '../utilities/useGrowerDataHook';
+import { trackUserEvent, GA_ACTIONS, GA_CATEGORIES } from '../utilities/error-analytics';
 
-const MyStats = () => {
-  const { user, growerId, setGrowerId } = useContext(UserContext);
-  const [editingGrowerId, setEditingGrowerId] = useState(false);
-  const { growerData, pumpkins, loading } = useGrowerData(user?.uid, growerId);
+const GrowerStats = memo(function GrowerStats({ data, pumpkins }) {
+  return (
+    <>
+      <Header data={data} />
+      <SummarySection data={data} />
+      <TableSection data={pumpkins} />
+    </>
+  );
+});
 
-  const handleEdit = () => {
-    setEditingGrowerId(true);
+export default function MyStats() {
+  const { user, growerId, profileError } = useContext(UserContext);
+  const [editing, setEditing] = useState(false);
+  const { growerData, pumpkins, loading, error } = useGrowerData(user && growerId);
+
+  if (!user) return <Link href="/login">Sign in to view your GPC profile</Link>;
+  if (profileError) return <p role="alert">Unable to load your profile. Please try again.</p>;
+  if (editing || !growerId) return <GrowerSearch key={user.uid} onSaved={() => setEditing(false)} />;
+  if (loading) return <Spinner />;
+
+  function edit() {
+    setEditing(true);
     trackUserEvent(GA_ACTIONS.EDIT_GROWER_ID, GA_CATEGORIES.MY_STATS);
-  };
-
-  const handleSave = (newGrowerId) => {
-  updateDoc(doc(db, 'Users', user.uid), {
-    growerId: newGrowerId
-  }).then(() => {
-    setGrowerId(newGrowerId); // Update growerId in context
-    setEditingGrowerId(false); // Exit editing mode
-    toast.success('Grower ID confirmed!'); // Show a success toast
-    trackUserEvent(GA_ACTIONS.CONFIRM_GROWER_ID, GA_CATEGORIES.MY_STATS); // Track successful update
-  }).catch(error => {
-    console.error('Error updating document:', error); // Keep this log to record potential errors
-    toast.error('Error confirming Grower ID.'); // Show an error toast
-    trackError(error.message, GA_CATEGORIES.MY_STATS, 'MyStats', GA_ACTIONS.CONFIRM_GROWER_ID); // Track error
-  });
-};
-
-
-  if (loading) {
-    return <Spinner />;
   }
 
-  if (editingGrowerId || !growerId) {
-    return <GrowerSearch user={user} handleSave={handleSave} />;
-  }
-
-  const pumpkinColumns = [
-  {
-    Header: 'Weight',
-    accessor: 'weight',
-    Cell: ({ value, row: { original } }) => (
-      <Link href={`/pumpkin-details/${original.id}`} className="text-current no-underline hover:underline">
-        {value} lbs
-      </Link>
-    ),
-  },
-  { Header: 'Year', accessor: 'year' },
-  { Header: 'Site', accessor: 'contestName' },
-  {
-    Header: 'Details',
-    id: 'details', // we use 'id' because we are not using an accessor
-    Cell: ({ row: { original } }) => ( // use the row's original data
-      <Link href={`/pumpkin-details/${original.id}`} className="no-underline">
-        <button className="green-button inline-flex items-center justify-center px-2 py-1 border border-transparent text-sm font-medium rounded-md shadow-sm text-white hover:text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500">
-          Details
-        </button>
-      </Link>
-    ),
-  },
-];
-
-
-
- return (
-  <div className="min-h-screen flex justify-start flex-col">
-    {growerData ? (
-      <div className="container mx-auto px-4 pt-10 flex flex-col space-y-4">
-        <Header data={growerData} />
-        <SummarySection data={growerData} />
-        <TableSection data={pumpkins} columns={pumpkinColumns} />
-        <div className="bg-white shadow rounded-lg p-4 mb-4 flex flex-col">
-          <p><b>Grower ID:</b> {growerId}</p>
-          <button onClick={handleEdit} className="green-button inline-flex items-center justify-center px-2 py-1 border border-transparent text-sm font-medium rounded-md shadow-sm text-white hover:text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 self-center">Change</button>
-        </div>
+  return (
+    <div className="container mx-auto px-4 pt-10 flex flex-col space-y-4">
+      {error ? (
+        <p role="alert">Unable to load these stats. Please try again.</p>
+      ) : growerData ? (
+        <GrowerStats data={growerData} pumpkins={pumpkins} />
+      ) : (
+        <p role="status">This grower could not be found. Choose a different profile.</p>
+      )}
+      <div className="bg-white shadow rounded-lg p-4">
+        <p><b>Grower ID:</b> {growerId}</p>
+        <button type="button" onClick={edit} className="green-button rounded-md px-4 py-2 text-white">Change</button>
       </div>
-    ) : (
-      <Spinner />
-    )}
-  </div>
-);
-};
-
-export default MyStats;
+    </div>
+  );
+}

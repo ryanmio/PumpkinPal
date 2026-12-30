@@ -1,30 +1,15 @@
 import { db } from '../../firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
-import { toast } from 'react-hot-toast';
 
-const fetchPumpkins = (growerId) => {
-  return new Promise(async (resolve, reject) => {
-    try {
-      if (!growerId) {
-        reject('No grower ID provided');
-        return;
-      }
+export function pumpkinsForGrower(growerId) {
+  if (!growerId) throw new Error('No grower ID provided');
+  return query(collection(db, 'Stats_Pumpkins'), where('grower', '==', growerId));
+}
 
-      const pumpkinsRef = collection(db, 'Stats_Pumpkins');
-      const q = query(pumpkinsRef, where('grower', '==', growerId));
-      const querySnapshot = await getDocs(q);
+export function pumpkinRows(snapshot) {
+  return snapshot.docs.map(entry => ({ ...entry.data(), id: entry.id }));
+}
 
-      const pumpkins = [];
-      querySnapshot.forEach(doc => {
-        pumpkins.push(doc.data());
-      });
-
-      resolve(pumpkins);
-    } catch (error) {
-      toast.error('Error fetching pumpkins: ' + error.message);
-      reject(error);
-    }
-  });
-};
-
-export default fetchPumpkins;
+export default async function fetchPumpkins(growerId) {
+  return pumpkinRows(await getDocs(pumpkinsForGrower(growerId)));
+}
