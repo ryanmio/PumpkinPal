@@ -1,14 +1,16 @@
 'use client'
 import React, { useState, useEffect, useContext } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { collection, getDocs, deleteDoc, where, doc, setDoc, getDoc, query, orderBy, limit, updateDoc } from 'firebase/firestore';
+import { collection, getDocs, deleteDoc, doc, setDoc, getDoc, query, orderBy, limit, updateDoc } from 'firebase/firestore';
 import { toast } from 'react-hot-toast';
 import Spinner from '../../components/ui/Spinner';
 import { showDeleteConfirmation } from '../../components/ui/Alert';
 import { trackError, trackUserEvent, GA_CATEGORIES, GA_ACTIONS } from '../../app/utilities/error-analytics';
 import { UserContext } from '../../contexts/UserContext';
-import { db, auth } from '../../firebase';
+import { db } from '../../firebase';
 import { Card, CardHeader, CardContent, CardTitle, CardDescription, CardFooter } from '../../components/ui/card';
+import SeasonStats, { Lineage } from './SeasonStats';
 import AddPumpkinCard from './AddPumpkinCard';
 import { Button } from '../../components/ui/button';
 import Link from 'next/link';
@@ -21,87 +23,98 @@ import { HiDotsVertical } from "react-icons/hi";
 
 function Dashboard() {
   const { user: currentUser, loading: userLoading } = useContext(UserContext);
+  const [records, setRecords] = useState(null);
   const [pumpkins, setPumpkins] = useState([]);
+  const [error, setError] = useState(false);
   const [pumpkinsLoading, setPumpkinsLoading] = useState(true);
   const [selectedSeason, setSelectedSeason] = useState(null);
-  const [seasons, setSeasons] = useState([]);
   const router = useRouter();
+  const uid = currentUser?.uid;
+  const seasons = [...new Set(records?.items.map(pumpkin => pumpkin.season).filter(Boolean))];
 
   useEffect(() => {
-    if (!currentUser && !userLoading) {
+    if (userLoading) return;
+    if (!uid) {
       router.push('/login');
-    } else if (currentUser) {
-      const fetchInitialData = async () => {
-        const userDoc = doc(db, 'Users', currentUser.uid);
-        const userSnapshot = await getDoc(userDoc);
-        const userData = userSnapshot.data();
-        const initialSeason = userData.selectedSeason || null;
-        setSelectedSeason(initialSeason);
-
-        const q = collection(db, 'Users', currentUser.uid, 'Pumpkins');
-        const snapshot = await getDocs(q);
-        const seasons = [...new Set(snapshot.docs.map(doc => doc.data().season))];
-        setSeasons(seasons);
-
-        fetchData(initialSeason);
-      };
-      fetchInitialData();
+      return;
     }
-  }, [currentUser, userLoading]);
 
-  const fetchData = async (season) => {
-    console.log(`Fetching data for season: ${season}`);
+    let current = true;
+    setPumpkinsLoading(true);
+    setError(false);
+    setRecords(null);
+    Promise.all([
+      getDoc(doc(db, 'Users', uid)),
+      getDocs(collection(db, 'Users', uid, 'Pumpkins')),
+    ]).then(([profile, snapshot]) => {
+      if (!current) return;
+      const items = snapshot.docs.map(entry => ({ ...entry.data(), id: entry.id }));
+      const season = profile.data()?.selectedSeason;
+      setSelectedSeason(items.some(item => item.season === season) ? season ?? null : null);
+      setRecords({ uid, items });
+    }).catch(() => {
+      if (current) {
+        setError(true);
+        setPumpkinsLoading(false);
+      }
+    });
+    return () => { current = false; };
+  }, [uid, userLoading, router]);
+
+  useEffect(() => {
+    if (!uid || records?.uid !== uid) return;
+    let current = true;
+    async function loadSeason() {
+      setPumpkinsLoading(true);
+      setError(false);
+      try {
+        // The season picker already loaded these documents. Only read the latest
+        // measurement of each pumpkin in the selected season.
+        const rows = [];
+        for (const pumpkin of records.items) {
+          if (selectedSeason !== null && pumpkin.season !== selectedSeason) continue;
+          const ref = collection(db, 'Users', uid, 'Pumpkins', pumpkin.id, 'Measurements');
+          const snapshot = await getDocs(query(ref, orderBy('timestamp', 'desc'), limit(1)));
+          if (!current) return;
+          rows.push({ ...pumpkin, latestMeasurement: snapshot.docs[0]?.data() });
+        }
+        setPumpkins(rows);
+      } catch {
+        if (current) setError(true);
+      } finally {
+        if (current) setPumpkinsLoading(false);
+      }
+    }
+    loadSeason();
+    return () => { current = false; };
+  }, [uid, records, selectedSeason]);
+
+  const handleSeasonChange = async event => {
+    const value = event.target.value;
+    const season = seasons.find(year => String(year) === value) ?? null;
+    if (season === selectedSeason) return;
+    setPumpkinsLoading(true);
+    setSelectedSeason(season);
     try {
-      let q = collection(db, 'Users', currentUser.uid, 'Pumpkins');
-      if (season !== null) {
-        q = query(q, where('season', '==', season));
-      }
-      const snapshot = await getDocs(q);
-      let pumpkinsData = [];
-      for (let pumpkinDoc of snapshot.docs) {
-        let pumpkinData = pumpkinDoc.data();
-        const measurementsCollection = collection(db, 'Users', currentUser.uid, 'Pumpkins', pumpkinDoc.id, 'Measurements');
-        const measurementsQuery = query(measurementsCollection, orderBy('timestamp', 'desc'), limit(1));
-        const measurementSnapshot = await getDocs(measurementsQuery);
-        const latestMeasurement = measurementSnapshot.docs[0]?.data() || null;
-        pumpkinData.latestMeasurement = latestMeasurement;
-        pumpkinsData.push({ ...pumpkinData, id: pumpkinDoc.id });
-      }
-      setPumpkins(pumpkinsData);
-      setPumpkinsLoading(false);
-    } catch (error) {
-      toast.error("Error fetching pumpkins");
-      console.error("Error fetching pumpkins: ", error);
-      trackError(error, 'Fetching Pumpkins', GA_CATEGORIES.SYSTEM, GA_ACTIONS.ERROR);
+      await setDoc(doc(db, 'Users', uid), { selectedSeason: season }, { merge: true });
+    } catch {
+      toast.error('Could not save the season preference.');
     }
   };
 
-  const handleSeasonChange = async (e) => {
-    const value = e.target.value;
-    const newSeason = value === "" ? null : Number(value);
-    setSelectedSeason(newSeason);
-    if (currentUser) {
-      const userDoc = doc(db, 'Users', currentUser.uid);
-      await setDoc(userDoc, { selectedSeason: newSeason }, { merge: true });
-      fetchData(newSeason);
-    }
-  };
-    
   // Function to handle date selection
   const handleDateSelect = async (pumpkinId, date) => {
     try {
       const formattedDate = format(date, 'yyyy-MM-dd'); // Using date-fns to format the date
 
-      await updateDoc(doc(db, 'Users', auth.currentUser.uid, 'Pumpkins', pumpkinId), {
+      await updateDoc(doc(db, 'Users', uid, 'Pumpkins', pumpkinId), {
         pollinated: formattedDate
       });
 
-      setPumpkins(pumpkins.map(p => {
-        if (p.id === pumpkinId) {
-          return { ...p, pollinated: formattedDate };
-        }
-        return p;
-      }));
+      setRecords(previous => previous && previous.uid === uid ? {
+        ...previous,
+        items: previous.items.map(item => item.id === pumpkinId ? { ...item, pollinated: formattedDate } : item),
+      } : previous);
 
       toast.success('Pollination date updated successfully!');
     } catch (error) {
@@ -112,7 +125,9 @@ function Dashboard() {
   };
 
 
-  if (userLoading) {
+  if (error) return <p role="alert" className="p-4">Could not load your dashboard. Please try again.</p>;
+
+  if (userLoading || (uid && records?.uid !== uid)) {
     // Display a loading spinner while the user state is loading
     return (
       <div className="container mx-auto px-4 min-h-screen flex items-center justify-center">
@@ -131,8 +146,12 @@ function Dashboard() {
     showDeleteConfirmation('Are you sure you want to delete this pumpkin?', "You won't be able to undo this.", async () => {
       try {
         if (currentUser && currentUser.uid && id) {
-          await deleteDoc(doc(db, 'Users', auth.currentUser.uid, 'Pumpkins', id));
-          setPumpkins(pumpkins.filter(pumpkin => pumpkin.id !== id));
+          await deleteDoc(doc(db, 'Users', uid, 'Pumpkins', id));
+          setRecords(previous => previous && previous.uid === uid ? {
+            ...previous,
+            items: previous.items.filter(item => item.id !== id),
+          } : previous);
+          if (selectedSeason !== null && pumpkins.length === 1) setSelectedSeason(null);
           toast.success('Deleted successfully!');
           trackUserEvent(GA_ACTIONS.DELETE_PUMPKIN, 'Dashboard - Successful');
         } else {
@@ -171,7 +190,7 @@ function Dashboard() {
         <p className="text-sm text-gray-600">Logged in as {currentUser?.email}</p>
       </div>
       <div className="flex flex-row justify-between items-center gap-4 mb-6">
-        <select
+        <select aria-label="Season" disabled={pumpkinsLoading}
           value={selectedSeason !== null ? selectedSeason : ""}
           onChange={handleSeasonChange}
           className="block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
@@ -201,6 +220,7 @@ function Dashboard() {
       </div>
       {currentUser && (
         <>
+          {!pumpkinsLoading && pumpkins.length > 0 && <SeasonStats pumpkins={pumpkins} />}
           <div className="my-8 md:grid md:grid-cols-2 sm:gap-4">
             {(userLoading || pumpkinsLoading) ? (
               <div className="flex justify-center md:col-span-2">
@@ -210,10 +230,10 @@ function Dashboard() {
               pumpkins.length === 0 ? (
                 <div className="flex justify-center md:col-span-2">
                   <Card className="mb-4 flex flex-col items-center justify-center text-center">
-                    <img src="/images/addpumpkinicon.webp" alt="No pumpkin" className="mb-4 w-24 h-24" />
+                    <Image src="/images/addpumpkinicon.webp" width={96} height={96} alt="No pumpkin" className="mb-4 w-24 h-24" />
                     <CardHeader>
                       <CardTitle>Add your first pumpkin</CardTitle>
-                      <CardDescription>You don't have any pumpkins in your dashboard. Click the button below to add your first pumpkin.</CardDescription>
+                      <CardDescription>You don&apos;t have any pumpkins in your dashboard. Click the button below to add your first pumpkin.</CardDescription>
                     </CardHeader>
                     <CardContent>
                       <button onClick={() => router.push('/add-pumpkin')} className="green-button inline-flex items-center justify-center px-2 py-1 border border-transparent text-sm font-medium rounded-md shadow-sm text-white hover:text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 w-full">Add Your First Pumpkin</button>
@@ -230,6 +250,7 @@ function Dashboard() {
                             <div className="flex-grow text-left space-y-2">
                               <CardTitle>{pumpkin.name}</CardTitle>
                               <CardDescription>{pumpkin.description}</CardDescription>
+                              <Lineage pumpkin={pumpkin} />
                             </div>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
@@ -325,5 +346,4 @@ function Dashboard() {
   );
   }
   
-  export default Dashboard;  
-
+  export default Dashboard;
