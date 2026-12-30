@@ -68,19 +68,20 @@ const Hit = ({ hit }) => {
   const handleHitClick = () => {
     trackUserEvent(GA_ACTIONS.SEARCH_CLICK, GA_CATEGORIES.SEARCH);
     const collectionType = hit.path.split('/')[0];
+    const encodedObjectID = encodeURIComponent(hit.objectID);
     
     switch (collectionType) {
       case 'Stats_Growers':
         setGrowerName(hit.objectID);
-        router.push(`/grower/${encodeURIComponent(hit.objectID)}`, undefined, {
+        router.push(`/grower/${encodedObjectID}`, undefined, {
           state: { from: router.pathname }
         });
         break;
       case 'Stats_Pumpkins':
-        router.push(`/pumpkin-details/${encodeURIComponent(hit.objectID)}`);
+        router.push(`/pumpkin-details/${encodedObjectID}`);
         break;
       case 'Stats_Sites':
-        router.push(`/site-profile/${encodeURIComponent(hit.objectID)}`);
+        router.push(`/site-profile/${encodedObjectID}`);
         break;
       default:
         const errorMsg = 'Unknown collection type: ' + collectionType;
