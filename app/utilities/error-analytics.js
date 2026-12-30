@@ -43,15 +43,15 @@ export const GA_ACTIONS = {
   Grower_Confirmed: 'Grower_Confirmed',
 };
 
-// Function for sending error events to Google Analytics
+// Never send exception messages, dynamic route parameters or URLs to Analytics.
 export function trackError(error, method, category = GA_CATEGORIES.SYSTEM, action = GA_ACTIONS.ERROR) {
+  const source = typeof method === 'string' && /^[A-Za-z][A-Za-z. -]*$/.test(method) ? method : 'Application';
+  const code = typeof error?.code === 'string' && /^[a-z-]+(?:\/[a-z-]+)?$/.test(error.code)
+    ? error.code : 'unknown';
   ReactGA.event({
-    category: category,
-    action: action,
-    label: `${method} - ${error.code || "Unknown error"}: ${error.message || ""}`,
-    dimensions: {
-    'dimension1': process.env.NODE_ENV // 'development' or 'production'
-  }
+    category: Object.values(GA_CATEGORIES).includes(category) ? category : GA_CATEGORIES.SYSTEM,
+    action: Object.values(GA_ACTIONS).includes(action) ? action : GA_ACTIONS.ERROR,
+    label: `${source} - ${code}`,
   });
 }
 

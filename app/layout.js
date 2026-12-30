@@ -11,6 +11,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next"
 import { generateMetadata } from './utilities/generateMetadata';
 
 import ClientSidebar from '../components/ClientSidebar';
+import PageTrail from '../components/PageTrail';
 
 // Google font
 const fontSans = FontSans({
@@ -33,13 +34,16 @@ export default function RootLayout({ children }) {
                   <ClientSidebar />
                   <Toaster /> {/* Toast notifications available throughout the app */}
                   <div className="main-content flex-grow">
+                    <PageTrail />
                     {children}
                   </div>
                 </GrowerContextProvider>
               </UserProvider>
             </div>
           </DarkModeProvider>
-        <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_TRACKING_ID} />
+        {process.env.NEXT_PUBLIC_TRACKING_ID && (
+          <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_TRACKING_ID} />
+        )}
         <SpeedInsights />
       </body>
     </html>
