@@ -1,5 +1,6 @@
 // app/add-pumpkin/page.js
 'use client'
+import LineageInput from '../../components/LineageInput';
 import React, { useState } from 'react';
 import { db, auth } from '../../firebase';
 import { addDoc, collection } from 'firebase/firestore';
@@ -22,6 +23,10 @@ function PumpkinFormPage() {
 
   const addPumpkin = async (e) => {
     e.preventDefault();
+    if (!user) {
+      setError('Sign in before adding a pumpkin.');
+      return;
+    }
     if (name.trim() === '') {
       setError('Name field is required');
       return;
@@ -29,7 +34,7 @@ function PumpkinFormPage() {
     try {
       const dates = [seedStarted, transplantOut, pollinated, weighOff].filter(Boolean);
       const earliestDate = dates.sort()[0];
-      const season = earliestDate ? new Date(earliestDate).getFullYear() : new Date().getFullYear();
+      const season = earliestDate ? Number(earliestDate.slice(0, 4)) : new Date().getFullYear();
   
       await addDoc(collection(db, 'Users', user.uid, 'Pumpkins'), {
         name,
@@ -66,16 +71,9 @@ function PumpkinFormPage() {
             <textarea placeholder="150 patch" value={description} onChange={(e) => setDescription(e.target.value)} className="w-full p-2 border-2 border-gray-300 rounded"></textarea>
           </div>
           
-          <div className="field space-y-1">
-            <label className="block text-left">Seed:</label>
-            <input type="text" placeholder="1375 Connolly" value={maternalLineage} onChange={(e) => setMaternalLineage(e.target.value)} className="w-full p-2 border-2 border-gray-300 rounded" />
-          </div>
+          <LineageInput name="maternalLineage" value={maternalLineage} onChange={e => setMaternalLineage(e.target.value)} />
+          <LineageInput name="paternalLineage" value={paternalLineage} onChange={e => setPaternalLineage(e.target.value)} />
 
-          <div className="field space-y-1">
-            <label className="block text-left">Cross:</label>
-            <input type="text" placeholder="1676 New" value={paternalLineage} onChange={(e) => setPaternalLineage(e.target.value)} className="w-full p-2 border-2 border-gray-300 rounded" />
-          </div>
-          
           <div className="grid grid-cols-2 gap-1 field space-y-1">
           <label className="text-left">Seed Started:</label>
           <input type="date" value={seedStarted} onChange={(e) => setSeedStarted(e.target.value)} className="w-full p-2 border-2 border-gray-300 rounded" />

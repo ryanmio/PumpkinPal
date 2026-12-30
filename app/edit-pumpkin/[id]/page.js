@@ -1,5 +1,6 @@
 'use client'
 // app/edit-pumpkin/[id]/page.js
+import LineageInput from '../../../components/LineageInput';
 import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { auth, db } from '../../../firebase';
@@ -64,7 +65,7 @@ function EditPumpkin() {
         // Extract year from the earliest date available
         const dates = [pumpkin.seedStarted, pumpkin.transplantOut, pumpkin.pollinated, pumpkin.weighOff].filter(Boolean);
         const earliestDate = dates.sort()[0];
-        const season = earliestDate ? new Date(earliestDate).getFullYear() : new Date().getFullYear();
+        const season = earliestDate ? Number(earliestDate.slice(0, 4)) : new Date().getFullYear();
   
         await updateDoc(doc(db, 'Users', auth.currentUser.uid, 'Pumpkins', id), {
           ...pumpkin,
@@ -98,16 +99,9 @@ function EditPumpkin() {
             <textarea name="description" value={pumpkin.description} onChange={handleChange} maxLength="90" className="w-full p-2 border-2 border-gray-300 rounded" />
           </div>
           
-          <div className="field space-y-1">
-            <label className="block text-left">Seed:</label>
-            <input name="maternalLineage" value={pumpkin.maternalLineage} onChange={handleChange} className="w-full p-2 border-2 border-gray-300 rounded" />
-          </div>
+          <LineageInput name="maternalLineage" value={pumpkin.maternalLineage} onChange={handleChange} />
+          <LineageInput name="paternalLineage" value={pumpkin.paternalLineage} onChange={handleChange} />
 
-          <div className="field space-y-1">
-            <label className="block text-left">Cross:</label>
-            <input name="paternalLineage" value={pumpkin.paternalLineage} onChange={handleChange} className="w-full p-2 border-2 border-gray-300 rounded" />
-          </div>
-          
           <div className="grid grid-cols-2 gap-1 field space-y-1">
             <label className="text-left">Seed Started:</label>
             <input type="date" name="seedStarted" value={pumpkin.seedStarted} onChange={handleChange} className="w-full p-2 border-2 border-gray-300 rounded" />
