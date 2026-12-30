@@ -1,53 +1,33 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { useReactTable, getCoreRowModel, flexRender, VisibilityState } from '@tanstack/react-table';
+import React, { useState, useCallback, useMemo, useId } from 'react';
+import { differenceInCalendarDays, isValid } from 'date-fns';
+import useMediaQuery from '../../utilities/useMediaQuery';
+import { daysAfterPollination, sheetRows } from './measurementHistory';
+import { useReactTable, getCoreRowModel, flexRender } from '@tanstack/react-table';
 import { useRouter } from 'next/navigation';
 import { doc, deleteDoc } from 'firebase/firestore';
 import { auth, db } from '../../../firebase';
-import { toast, Toaster } from 'react-hot-toast';
+import { toast } from 'react-hot-toast';
 import { showDeleteConfirmation } from '../../../components/ui/Alert';
 import { trackError, trackUserEvent, GA_CATEGORIES, GA_ACTIONS } from '../../utilities/error-analytics';
-import { Card, CardHeader, CardContent, CardFooter, CardTitle } from "@/components/ui/card";
-import { Table, TableHead, TableRow, TableHeader, TableCell, TableBody } from "@/components/ui/table";
+import { Card, CardHeader, CardContent, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuTrigger, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuContent, DropdownMenu, DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu";
 import MoreHorizontalIcon from '../../../public/icons/MoreHorizontalIcon';
-import { Checkbox } from "@/components/ui/checkbox";
 
 const MeasurementsCard = ({ measurements, pumpkinId, pollinationDate, userPreferredUnit, pumpkin }) => {
   const router = useRouter();
   const [isExpanded, setIsExpanded] = useState(false); // State to track accordion expansion
-  const [isLoading, setIsLoading] = useState(true); // Add this line
-  const [columnVisibility, setColumnVisibility] = useState({
-    ott: false, // OTT column hidden by default
-  });
-
-  useEffect(() => {
-  }, [userPreferredUnit]);
-
-  useEffect(() => {
-    const loadData = async () => {
-      // Simulate fetching data
-      await new Promise(resolve => setTimeout(resolve, 2000)); // Remove or replace with actual data fetching
-      setIsLoading(false);
-    };
-
-    loadData();
-  }, []);
-
-  useEffect(() => {
-    // Function to check if the device is mobile based on the width
-    const isMobile = window.innerWidth < 768; // Example breakpoint for mobile
-
-    if (isMobile) {
-      // Adjust visibility for hidable columns on mobile
-      setColumnVisibility({
-        endToEnd: false, // Assuming 'endToEnd' is hidable
-        sideToSide: false, // Assuming 'sideToSide' is hidable
-        circumference: false, // Assuming 'circumference' is hidable
-        ott: false, // OTT column hidden by default
-      });
-    }
-  }, []);
+  const tableId = useId();
+  const compact = useMediaQuery('(max-width: 767px)');
+  const [visibility, setVisibility] = useState({ desktop: { ott: false }, mobile: {
+    endToEnd: false, sideToSide: false, circumference: false, ott: false,
+  } });
+  const mode = compact ? 'mobile' : 'desktop';
+  const columnVisibility = visibility[mode];
+  const setColumnVisibility = update => setVisibility(previous => ({
+    ...previous,
+    [mode]: typeof update === 'function' ? update(previous[mode]) : update,
+  }));
 
   // Function to convert units from cm to in
   const convertCmToIn = (cm) => {
@@ -59,17 +39,6 @@ const MeasurementsCard = ({ measurements, pumpkinId, pollinationDate, userPrefer
 const convertInToCm = (inches) => {
   return parseFloat((inches * 2.54).toFixed(2));
 };
-
-  // Function to convert weight from kg to lbs
-  const convertKgToLbs = (kg) => {
-    const pounds = parseFloat((kg * 2.20462).toFixed(2));
-    return Math.round(pounds * 2) / 2; // Now returns a number rounded to the nearest 0.5
-  };
-
-  // Function to convert weight from lbs to kg
-  const convertLbsToKg = (lbs) => {
-    return lbs * 0.45359237;
-  };
 
   // Function to round to the nearest half
   const roundToNearestHalf = (value) => {
@@ -93,7 +62,6 @@ const convertInToCm = (inches) => {
   };
 
   const processedMeasurements = useMemo(() => {
-    console.log("Raw measurements:", measurements);
     
     // First, convert all measurements
     const convertedMeasurements = measurements.map((measurement) => {
@@ -101,7 +69,6 @@ const convertInToCm = (inches) => {
   
       // Convert measurements to user's preferred unit
       if (userPreferredUnit === 'in' && measurement.measurementUnit === 'cm') {
-        console.log("Converting measurement from cm to in:", measurement);
         convertedMeasurement.endToEnd = convertCmToIn(measurement.endToEnd);
         convertedMeasurement.sideToSide = convertCmToIn(measurement.sideToSide);
         convertedMeasurement.circumference = convertCmToIn(measurement.circumference);
@@ -113,7 +80,6 @@ const convertInToCm = (inches) => {
           'in'
         );
       } else if (userPreferredUnit === 'cm' && measurement.measurementUnit === 'in') {
-        console.log("Converting measurement from in to cm:", measurement);
         convertedMeasurement.endToEnd = convertInToCm(measurement.endToEnd);
         convertedMeasurement.sideToSide = convertInToCm(measurement.sideToSide);
         convertedMeasurement.circumference = convertInToCm(measurement.circumference);
@@ -126,7 +92,6 @@ const convertInToCm = (inches) => {
         );
       }
   
-      console.log("Converted measurement:", convertedMeasurement);
       return convertedMeasurement;
     });
   
@@ -138,7 +103,7 @@ const convertInToCm = (inches) => {
       } else {
         const prevMeasurement = convertedMeasurements[index - 1];
         const gain = measurement.estimatedWeight - prevMeasurement.estimatedWeight;
-        const daysBetween = (new Date(measurement.timestamp).getTime() - new Date(prevMeasurement.timestamp).getTime()) / (1000 * 3600 * 24);
+        const daysBetween = differenceInCalendarDays(measurement.timestamp, prevMeasurement.timestamp);
         const dailyGain = daysBetween ? gain / daysBetween : 0;
         measurement.gain = gain;
         measurement.dailyGain = dailyGain;
@@ -146,29 +111,40 @@ const convertInToCm = (inches) => {
       return measurement;
     });
   
-    console.log("Final processed measurements:", finalMeasurements);
     return finalMeasurements;
   }, [measurements, userPreferredUnit]);
 
-  console.log("Final processed measurements:", processedMeasurements);
+
+  const deleteMeasurement = useCallback((measurementId) => {
+    showDeleteConfirmation('Are you sure you want to delete this measurement?', "You won't be able to undo this.", async () => {
+      try {
+        if (auth.currentUser?.uid && pumpkinId && measurementId) {
+          const measurementPath = `Users/${auth.currentUser.uid}/Pumpkins/${pumpkinId}/Measurements/${measurementId}`;
+          await deleteDoc(doc(db, measurementPath));
+          toast.success("Measurement deleted successfully.");
+          trackUserEvent(GA_ACTIONS.DELETE_MEASUREMENT, 'MeasurementsCard - Successful Delete');
+        } else {
+          throw new Error("Missing required parameters.");
+        }
+      } catch (error) {
+        console.error("Error deleting measurement: ", error);
+        toast.error("Failed to delete measurement. Please try again.");
+        trackError(error, 'MeasurementsCard - Failed Delete', GA_CATEGORIES.USER, GA_ACTIONS.ERROR);
+      }
+    });
+  }, [pumpkinId]);
 
   const columns = useMemo(() => [
     {
       accessorKey: 'timestamp',
       header: 'Date',
+      cell: ({ getValue }) => isValid(getValue()) ? getValue().toLocaleDateString() : '—',
       enableHiding: false,
     },
     {
-      accessorFn: (row) => {
-        if (!pollinationDate || pollinationDate === "Not Set") {
-          return '-';
-        }
-        const pollinationDateObj = new Date(pollinationDate);
-        const measurementDate = new Date(row.timestamp);
-        const dap = Math.round((measurementDate - pollinationDateObj) / (1000 * 60 * 60 * 24));
-        return dap;
-      },
-      header: 'DAP',
+      id: 'dap',
+      accessorFn: row => daysAfterPollination(row.timestamp, pollinationDate) ?? '—',
+      header: () => <abbr title="Days after pollination">DAP</abbr>,
       enableHiding: false,
     },
     {
@@ -178,7 +154,6 @@ const convertInToCm = (inches) => {
       cell: ({ row }) => {
         const value = roundToNearestHalf(row.original.endToEnd);
         const unitLabel = userPreferredUnit === 'in' ? 'in' : 'cm';
-        console.log("Displaying endToEnd:", value, unitLabel);
         return `${value} ${unitLabel}`;
       },
     },
@@ -189,7 +164,6 @@ const convertInToCm = (inches) => {
       cell: ({ row }) => {
         const value = roundToNearestHalf(row.original.sideToSide);
         const unitLabel = userPreferredUnit === 'in' ? 'in' : 'cm';
-        console.log("Displaying sideToSide:", value, unitLabel);
         return `${value} ${unitLabel}`;
       },
     },
@@ -200,7 +174,6 @@ const convertInToCm = (inches) => {
       cell: ({ row }) => {
         const value = roundToNearestHalf(row.original.circumference);
         const unitLabel = userPreferredUnit === 'in' ? 'in' : 'cm';
-        console.log("Displaying circumference:", value, unitLabel);
         return `${value} ${unitLabel}`;
       },
     },
@@ -212,7 +185,6 @@ const convertInToCm = (inches) => {
         const weight = row.original.estimatedWeight;
         const unitLabel = userPreferredUnit === 'in' ? 'lbs' : 'kg';
         const displayWeight = unitLabel === 'kg' ? weight * 0.453592 : weight; // Convert to kg if necessary
-        console.log("Displaying estimatedWeight:", displayWeight, unitLabel);
         return `${Math.round(displayWeight)} ${unitLabel}`;
       },
     },
@@ -234,7 +206,6 @@ const convertInToCm = (inches) => {
         const unitLabel = userPreferredUnit ? userPreferredUnit : 'cm'; // Fallback to 'cm' if undefined
         const numericValue = Number(value); // Ensure it's a number
         if (!isNaN(numericValue)) { // Check if it's not NaN
-          console.log("Displaying OTT:", numericValue, unitLabel);
           return `${numericValue} ${unitLabel}`;
         } else {
           console.error('Value is not a number:', value);
@@ -281,7 +252,7 @@ const convertInToCm = (inches) => {
         </div>
       ),
     },
-  ], [pollinationDate, userPreferredUnit, measurements]);
+  ], [pollinationDate, userPreferredUnit, deleteMeasurement, pumpkinId, router]);
 
   const table = useReactTable({
     data: processedMeasurements, // Use processed measurements here
@@ -293,72 +264,51 @@ const convertInToCm = (inches) => {
     },
   });
 
-  const deleteMeasurement = async (measurementId) => {
-    showDeleteConfirmation('Are you sure you want to delete this measurement?', "You won't be able to undo this.", async () => {
-      try {
-        if (auth.currentUser?.uid && pumpkinId && measurementId) {
-          const measurementPath = `Users/${auth.currentUser.uid}/Pumpkins/${pumpkinId}/Measurements/${measurementId}`;
-          await deleteDoc(doc(db, measurementPath));
-          toast.success("Measurement deleted successfully.");
-          trackUserEvent(GA_ACTIONS.DELETE_MEASUREMENT, 'MeasurementsCard - Successful Delete');
-        } else {
-          throw new Error("Missing required parameters.");
-        }
-      } catch (error) {
-        console.error("Error deleting measurement: ", error);
-        toast.error("Failed to delete measurement. Please try again.");
-        trackError(error, 'MeasurementsCard - Failed Delete', GA_CATEGORIES.USER, GA_ACTIONS.ERROR);
-      }
-    });
-  };
-
   const exportData = async () => {
-    toast('Exporting...', { id: 'exporting' });
-    const idToken = await auth.currentUser?.getIdToken();
-
-    fetch(`https://us-central1-pumpkinpal-b60be.cloudfunctions.net/exportData?pumpkinId=${pumpkinId}&timeZone=${Intl.DateTimeFormat().resolvedOptions().timeZone}`, {
-      headers: {
-        'Authorization': 'Bearer ' + idToken
-      }
-    }).then(response => response.blob())
-      .then(blob => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.style.display = 'none';
-        a.href = url;
-        // Format the current date as YYYY-MM-DD
-        const date = new Date().toISOString().slice(0, 10);
-        a.download = `PumpkinPal_${pumpkin ? pumpkin.name : 'Unknown'}_${date}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(url);
-        toast.dismiss();
-        toast.success("Export successful!");
-        trackUserEvent(GA_ACTIONS.EXPORT_DATA, 'MeasurementsCard - Successful Export');
-      }).catch(e => {
-        console.error(e);
-        toast.dismiss();
-        toast.error("An error occurred during export.");
-        trackError(e, 'MeasurementsCard - Failed Export', GA_CATEGORIES.USER, GA_ACTIONS.ERROR);
+    const notice = toast.loading('Exporting...');
+    try {
+      const idToken = await auth.currentUser?.getIdToken();
+      if (!idToken) throw new Error('Sign in required');
+      const params = new URLSearchParams({ pumpkinId, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+      const response = await fetch(`https://us-central1-pumpkinpal-b60be.cloudfunctions.net/exportData?${params}`, {
+        headers: { Authorization: 'Bearer ' + idToken },
       });
+      if (!response.ok) throw new Error('Export failed');
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `PumpkinPal_${pumpkin.name}_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success('Export successful!', { id: notice });
+      trackUserEvent(GA_ACTIONS.EXPORT_DATA, 'MeasurementsCard - Successful Export');
+    } catch {
+      toast.error('Could not export measurements. Please try again.', { id: notice });
+    }
   };
 
-  // Function to toggle the accordion state
-  const toggleAccordion = () => {
-    setIsExpanded(!isExpanded);
+  const copyForSheets = async () => {
+    try {
+      await navigator.clipboard.writeText(sheetRows(processedMeasurements, userPreferredUnit, pollinationDate));
+      toast.success('All measurements copied. Paste into cell A1 in Google Sheets.');
+    } catch {
+      toast.error('Could not copy. Use Export Data to download a CSV instead.');
+    }
   };
 
-  // Determine the measurements to display
-  const displayedMeasurements = isExpanded ? measurements : measurements.slice(-5);
+  const rows = table.getRowModel().rows;
+  const visibleRows = isExpanded ? rows : rows.slice(-5);
 
   return (
     <div className="md:col-span-2">
-      <Card className={`w-full ${isLoading ? 'min-h-[20rem]' : 'min-h-[10rem]'}`}>
+      <Card className="w-full min-h-[10rem]">
         <div className="flex flex-col md:flex-row justify-between items-center pb-0">
           <CardHeader className="w-full md:w-auto">
             <CardTitle>Measurements</CardTitle>
           </CardHeader>
-          <div className="flex justify-center md:justify-end gap-4 w-full md:w-auto pb-4 md:pb-0">
+          <div className="flex flex-wrap justify-center md:justify-end gap-2 w-full md:w-auto pb-4 md:pb-0">
             <Button variant="outline" onClick={() => router.push(`/add-measurement`)}>Add Measurement</Button>
             
             {/* Columns dropdown menu */}
@@ -381,17 +331,16 @@ const convertInToCm = (inches) => {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            {/* Hide the Export Data button on mobile using the `hidden sm:inline-block` classes */}
-            <Button className="md:mr-6 hidden sm:inline-block" variant="outline" onClick={exportData}>Export Data</Button>
+            <Button variant="outline" disabled={!rows.length} onClick={exportData}>Export Data</Button>
+            <Button variant="outline" disabled={!rows.length} onClick={copyForSheets}>Copy for Sheets</Button>
           </div>
         </div>
         <CardContent>
-          {isLoading ? (
-            <div className="flex justify-center items-center min-h-[10rem]">Loading...</div>
+          {!rows.length ? (
+            <p>No measurements recorded.</p>
           ) : (
             <div className="overflow-x-auto">
-              <Toaster />
-              <table className="min-w-full divide-y divide-gray-200">
+              <table id={tableId} className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   {table.getHeaderGroups().map(headerGroup => (
                     <tr key={headerGroup.id}>
@@ -410,9 +359,9 @@ const convertInToCm = (inches) => {
                   ))}
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
-                  {displayedMeasurements.map((measurement, index) => (
-                    <tr key={measurement.id}>
-                      {table.getRowModel().rows.find(row => row.original.id === measurement.id).getVisibleCells().map(cell => (
+                  {visibleRows.map(row => (
+                    <tr key={row.original.id}>
+                      {row.getVisibleCells().map(cell => (
                         <td
                           key={cell.id}
                           className="px-6 py-4 whitespace-nowrap text-center"
@@ -426,12 +375,13 @@ const convertInToCm = (inches) => {
               </table>
             </div>
           )}
-          {/* Button to toggle the accordion */}
-          <div className="flex justify-center mt-4">
-            <Button onClick={toggleAccordion}>
-              {isExpanded ? 'Show Less' : 'Show More'}
-            </Button>
-          </div>
+          {rows.length > 5 && (
+            <div className="flex justify-center mt-4">
+              <Button aria-controls={tableId} aria-expanded={isExpanded} onClick={() => setIsExpanded(value => !value)}>
+                {isExpanded ? 'Show Less' : `Show all ${rows.length} measurements`}
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>
