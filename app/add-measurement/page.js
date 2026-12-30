@@ -5,6 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { auth, db, Timestamp, onAuthStateChanged } from '../../firebase';
 import { doc, getDoc, setDoc, collection, getDocs, orderBy, limit, query } from 'firebase/firestore';
 import "react-datepicker/dist/react-datepicker.css";
+import MeasurementGuide from './MeasurementGuide';
 import MeasurementInput from './MeasurementInput';
 import DateInput from '../../components/ui/DateInput';
 import toast, { Toaster } from 'react-hot-toast';
@@ -121,6 +122,7 @@ const addMeasurement = async (e) => {
       <Toaster />
       <div className="bg-white shadow overflow-hidden rounded-lg p-4 w-full md:max-w-md mx-auto text-center">
         <h2 className="text-2xl font-bold mb-2 text-center">Add a Measurement</h2>
+        <MeasurementGuide key={selectedPumpkin} unit={measurementUnit} />
         <form onSubmit={addMeasurement} className="space-y-4">
           <div className="flex justify-between items-center">
             <select value={selectedPumpkin} onChange={(e) => setSelectedPumpkin(e.target.value)} className="mt-1 p-2 border-2 border-gray-300 rounded text-center flex-grow mr-2">
