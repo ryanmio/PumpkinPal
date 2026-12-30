@@ -5,6 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { auth, db } from '../../../firebase';
 import { collection, doc, getDoc, orderBy, onSnapshot, query } from 'firebase/firestore';
 import MeasurementsCard from './MeasurementsCard';
+import PumpkinTasks from './PumpkinTasks';
 import GraphCard from './GraphCard';
 import { toast } from 'react-hot-toast';
 import Spinner from '../../../components/ui/Spinner';
@@ -194,6 +195,8 @@ function PumpkinDetail() {
                 ) : (
                     <Spinner />
                 )}
+
+                {pumpkin && <PumpkinTasks key={id} pumpkinId={id} initialTasks={pumpkin.tasks} />}
 
                 {/* Card 5: Image Upload */}
                 <Suspense fallback={<div>Loading...</div>}>
