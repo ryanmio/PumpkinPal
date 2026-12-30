@@ -18,7 +18,9 @@ function EditPumpkin() {
         const fetchPumpkin = async () => {
           try {
             const pumpkinDoc = await getDoc(doc(db, 'Users', user.uid, 'Pumpkins', id));
-            setPumpkin({ ...pumpkinDoc.data(), id: pumpkinDoc.id });
+            // The edit form must never write an old copy of the checklist.
+            const { tasks, ...fields } = pumpkinDoc.data();
+            setPumpkin({ ...fields, id: pumpkinDoc.id });
           } catch (error) {
             toast.error("Failed to load pumpkin. Please try again.");
             console.error("Error loading pumpkin: ", error);
