@@ -261,6 +261,16 @@ a, .link {
   fill: var(--color-button-hover);
 }
 
+@media (max-width: 767px) {
+  #mobile-nav {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  #mobile-nav ~ .main-content {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 /* Styles for tablet and above */
 @media (min-width: 768px) {
   #logo-sidebar {
