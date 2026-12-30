@@ -1,6 +1,6 @@
 'use client'
 // app/search/page.js
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useContext } from 'react';
 import { liteClient as algoliasearch } from 'algoliasearch/lite';
 import { SearchBox, Hits, Configure } from 'react-instantsearch'; 
 import { useRouter } from 'next/navigation';
@@ -136,26 +136,11 @@ const Hit = ({ hit }) => {
 };
 
 const SearchPage = () => {
-  const router = useRouter();
-  // State to hold the search query
-  const [searchQuery, setSearchQuery] = useState('');
-
-  useEffect(() => {
-    // Ensure router is ready before attempting to read query parameters
-    if (router.isReady) {
-      const query = router.query.query;
-      if (query) {
-        setSearchQuery(query);
-      }
-    }
-  }, [router.isReady, router.query]);
-
   return (
     <div className="bg-f2eee3 text-36382e pt-8">
       <InstantSearchNext
         searchClient={searchClient}
         indexName="AllTypes"
-        searchState={{ query: searchQuery }}
         routing
       >
         <Configure hitsPerPage={10} />

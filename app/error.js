@@ -1,18 +1,19 @@
 'use client';
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation'; // Import useRouter
+import { usePathname, useRouter } from 'next/navigation';
 import { trackError, GA_CATEGORIES, GA_ACTIONS } from './utilities/error-analytics'; // Import GA utilities
 import { CardHeader, CardContent, Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
 export default function Error({ error, reset }) {
-  const router = useRouter(); // Use useRouter to access router properties
+  const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     // Log the error to Google Analytics
-    trackError(error, router.pathname, GA_CATEGORIES.SYSTEM, GA_ACTIONS.ERROR);
+    trackError(error, pathname, GA_CATEGORIES.SYSTEM, GA_ACTIONS.ERROR);
     console.error(error); // Keep the console.error for local debugging
-  }, [error, router.pathname]);
+  }, [error, pathname]);
 
   // Style the component with a dynamic design
   return (
