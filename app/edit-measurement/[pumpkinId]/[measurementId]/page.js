@@ -5,6 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { auth, db, Timestamp } from '../../../../firebase';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import "react-datepicker/dist/react-datepicker.css";
+import MeasurementGuide from '../../../add-measurement/MeasurementGuide';
 import MeasurementInput from '../../../add-measurement/MeasurementInput';
 import DateInput from '../../../../components/ui/DateInput';
 
@@ -66,6 +67,10 @@ export default function EditMeasurement() {
     const editMeasurement = async (e) => {
       e.preventDefault();
       const estimatedWeight = calculateEstimatedWeight(endToEnd, sideToSide, circumference, measurementUnit);
+      if (!auth.currentUser) {
+        router.push('/login');
+        return;
+      }
       const measurementRef = doc(db, 'Users', auth.currentUser.uid, 'Pumpkins', pumpkinId, 'Measurements', measurementId);
       await updateDoc(measurementRef, {
         endToEnd: parseFloat(endToEnd),
@@ -83,7 +88,8 @@ export default function EditMeasurement() {
       <div className="container mx-auto px-4 h-screen pt-10">
         <div className="bg-white shadow overflow-hidden rounded-lg p-4 w-full md:max-w-md mx-auto">
           <h2 className="text-2xl font-bold mb-2 text-center">Edit Measurement</h2>
-          <form onSubmit={editMeasurement} className="space-y-4">
+          <MeasurementGuide key={measurementId} unit={measurementUnit} />
+        <form onSubmit={editMeasurement} className="space-y-4">
             <input type="text" value={pumpkinName} readOnly className="mt-1 w-full p-2 border-2 border-gray-300 bg-gray-200 rounded" />
             <MeasurementInput 
               id="endToEnd"
