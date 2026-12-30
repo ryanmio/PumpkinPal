@@ -1,10 +1,9 @@
 // app/site-profile/[id]/page.js
 'use client'
-import React, { useState, useEffect, useContext } from 'react';
-import { useRouter, useParams } from 'next/navigation';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../../../firebase';
-import Spinner from '../../../components/ui/Spinner';
+import { useParams } from 'next/navigation';
+import ProfileBackButton from '../../../components/ProfileBackButton';
+import ProfileSkeleton from '../../../components/ProfileSkeleton';
+import useStatsDocument from '../../utilities/useStatsDocument';
 import { Line } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, } from 'chart.js';
 ChartJS.register(
@@ -16,8 +15,6 @@ ChartJS.register(
   Tooltip,
   Legend
 );
-import { UserContext } from '../../../contexts/UserContext';
-import Link from 'next/link';
 
 // Component for displaying site details
 const SiteDetailsCard = ({ data, popularityData, weightData }) => {
@@ -49,8 +46,8 @@ const SiteDetailsCard = ({ data, popularityData, weightData }) => {
         {popularityData.labels.map((year, i) => (
           <tr className="border-b border-gray-200 hover:bg-gray-100" key={year}>
             <td className="py-3 px-6 text-center">{year}</td>
-            <td className="py-3 px-6 text-center">{popularityData.datasets[0].data[i]}</td>
-            <td className="py-3 px-6 text-center">{weightData.datasets[0].data[i]}</td>
+            <td className="py-3 px-6 text-center">{popularityData.datasets[0].data[i] ?? '—'}</td>
+            <td className="py-3 px-6 text-center">{weightData.datasets[0].data[i] ?? '—'}</td>
           </tr>
         ))}
       </tbody>
@@ -59,90 +56,34 @@ const SiteDetailsCard = ({ data, popularityData, weightData }) => {
 );
 };
 
-const SiteProfile = () => {
-  const router = useRouter();
+export default function SiteProfile() {
   const { id } = useParams();
-  const siteName = decodeURIComponent(id);
-  const [siteData, setSiteData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const { user } = useContext(UserContext);
+  const { data, loading, error } = useStatsDocument('Stats_Sites', decodeURIComponent(id));
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        const docRef = doc(db, 'Stats_Sites', siteName);
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) {
-          const data = docSnap.data();
-          const popularityData = {
-              labels: Object.keys(data['Popularity by Year']),
-              datasets: [{
-                label: 'Entries by Year',
-                data: Object.values(data['Popularity by Year']),
-                fill: false,
-                backgroundColor: 'rgb(75, 192, 192)',
-                borderColor: 'rgba(75, 192, 192, 0.2)',
-                pointRadius: 5,
-                pointHoverRadius: 7,
-                pointLabel: Object.values(data['Popularity by Year']).toString(),
-              }],
-            };
-          const weightData = {
-              labels: Object.keys(data['Max Weight by Year']),
-              datasets: [{
-                label: 'Max Weight by Year',
-                data: Object.values(data['Max Weight by Year']),
-                fill: false,
-                backgroundColor: 'rgb(255, 99, 132)',
-                borderColor: 'rgba(255, 99, 132, 0.2)',
-                pointRadius: 5,
-                pointHoverRadius: 7,
-                pointLabel: Object.values(data['Max Weight by Year']).toString(),
-              }],
-            };
-          setSiteData({ id: siteName, ...data, popularityData, weightData });
-        } else {
-          setError(`No site found with name: ${siteName}`);
-        }
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, [id, siteName]);
+  if (loading) return <ProfileSkeleton label="site profile" charts />;
+  if (error) return <p className="p-4" role="alert">Unable to load this site. Please try again.</p>;
+  if (!data) return <p className="p-4">No site found.</p>;
 
-  // Loading state
-if (loading) {
+  const entries = data['Popularity by Year'] ?? {};
+  const weights = data['Max Weight by Year'] ?? {};
+  const years = [...new Set([...Object.keys(entries), ...Object.keys(weights)])].sort();
+  const series = (label, values, color) => ({
+    labels: years,
+    datasets: [{
+      label, data: years.map(year => values[year] ?? null), fill: false,
+      backgroundColor: `rgb(${color})`, borderColor: `rgba(${color}, 0.2)`,
+      pointRadius: 5, pointHoverRadius: 7,
+    }],
+  });
+
   return (
-    <div className="min-h-screen flex justify-center items-center bg-opacity-50 bg-gray-100">
-      <Spinner />
+    <div className="container mx-auto px-4 pt-10 flex flex-col space-y-4">
+      <ProfileBackButton />
+      <SiteDetailsCard
+        data={data}
+        popularityData={series('Entries by Year', entries, '75, 192, 192')}
+        weightData={series('Max Weight by Year', weights, '255, 99, 132')}
+      />
     </div>
   );
 }
-
-  // Error state
-  if (error) {
-    return <div>Error: {error}</div>;
-  }
-
-  // Render fetched data
-  return (
-  <div className="min-h-screen flex justify-start flex-col">
-    <div className="container mx-auto px-4 pt-10 flex flex-col space-y-4">
-      <div className="text-left">
-        {user && (
-          <Link href="#" onClick={() => router.back()} className="text-gray-700 hover:text-gray-900 transition duration-150 ease-in-out">Back</Link>
-        )}
-      </div>
-      <SiteDetailsCard data={siteData} popularityData={siteData.popularityData} weightData={siteData.weightData} />
-    </div>
-  </div>
-);
-};
-
-export default SiteProfile;

@@ -1,5 +1,6 @@
 'use client'
 // app/grower/[growerName]/TableSection.js
+import { memo } from 'react';
 import { useTable, useSortBy } from 'react-table';
 import Link from 'next/link';
 
@@ -9,7 +10,7 @@ const columns = [
     Header: 'Weight',
     accessor: 'weight',
     Cell: ({ value, row: { original } }) => (
-      <Link href={`/pumpkin-details/${original.id}`} className="text-current no-underline hover:underline">
+      <Link href={`/pumpkin-details/${encodeURIComponent(original.id)}`} prefetch={false} className="text-current no-underline hover:underline">
         {value} lbs
       </Link>
     ),
@@ -19,17 +20,16 @@ const columns = [
   {
     Header: 'Details',
     id: 'details',
+    disableSortBy: true,
     Cell: ({ row: { original } }) => (
-      <Link href={`/pumpkin-details/${original.id}`} className="no-underline">
-        <button className="green-button inline-flex items-center justify-center px-2 py-1 border border-transparent text-sm font-medium rounded-md shadow-sm text-white hover:text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500">
-          Details
-        </button>
+      <Link href={`/pumpkin-details/${encodeURIComponent(original.id)}`} prefetch={false} className="green-button inline-flex items-center justify-center px-2 py-1 text-sm font-medium rounded-md text-white">
+        Details
       </Link>
     ),
   },
 ];
 
-const TableSection = ({ data }) => {
+const TableSection = memo(function TableSection({ data }) {
   // Use the columns defined above
   const {
     getTableProps,
@@ -53,13 +53,16 @@ const TableSection = ({ data }) => {
             return (
               <tr key={key} {...restHeaderGroupProps}>
                 {headerGroup.headers.map(column => {
-                  const { key: headerKey, ...restHeaderProps } = column.getHeaderProps(column.getSortByToggleProps());
+                  const { key: headerKey, ...restHeaderProps } = column.getHeaderProps();
                   return (
-                    <th key={headerKey} {...restHeaderProps} className={`whitespace-nowrap table-cell ${column.id === 'contestName' ? 'w-[200px]' : column.id === 'year' ? 'w-[75px]' : 'w-[100px]'}`}>
-                      {column.render('Header')}
-                      <span>
-                        {column.isSorted ? (column.isSortedDesc ? ' ▾' : ' ▴') : ''}
-                      </span>
+                    <th key={headerKey} {...restHeaderProps} scope="col"
+                      aria-sort={column.isSorted ? (column.isSortedDesc ? 'descending' : 'ascending') : undefined} className={`whitespace-nowrap table-cell ${column.id === 'contestName' ? 'w-[200px]' : column.id === 'year' ? 'w-[75px]' : 'w-[100px]'}`}>
+                      {column.canSort ? (
+                        <button type="button" {...column.getSortByToggleProps()} className="inline-flex items-center gap-1 py-2">
+                          {column.render('Header')}
+                          <span aria-hidden="true">{column.isSorted ? (column.isSortedDesc ? '↓' : '↑') : '↕'}</span>
+                        </button>
+                      ) : column.render('Header')}
                     </th>
                   );
                 })}
@@ -74,12 +77,12 @@ const TableSection = ({ data }) => {
             return (
               <tr key={key} {...restRowProps}>
                 {row.cells.map(cell => {
-                  if (cell.column.id === 'contestName') {
+                  if (cell.column.id === 'contestName' && cell.value) {
                     const { key: cellKey, ...restCellProps } = cell.getCellProps();
                     return (
                       <td key={cellKey} {...restCellProps} className={`table-cell-spacing w-[200px]`}>
                         <div className={`w-full`} title={cell.value}>
-                          <Link href={`/site-profile/${encodeURIComponent(row.original.contestName)}`} className="text-current hover:text-current no-underline hover:underline">
+                          <Link prefetch={false} href={`/site-profile/${encodeURIComponent(row.original.contestName)}`} className="text-current hover:text-current no-underline hover:underline">
                             {cell.render('Cell')}
                           </Link>
                         </div>
@@ -103,7 +106,6 @@ const TableSection = ({ data }) => {
       </table>
     </div>
   );
-};
+});
 
 export default TableSection;
-
