@@ -1,139 +1,11 @@
 'use client'
 // app/search/page.js
-import React, { useContext } from 'react';
 import { liteClient as algoliasearch } from 'algoliasearch/lite';
 import { SearchBox, Hits, Configure } from 'react-instantsearch'; 
-import { useRouter } from 'next/navigation';
-import { GrowerContext } from '../../contexts/GrowerContext';
-import { trackUserEvent, trackError, GA_ACTIONS, GA_CATEGORIES } from '../../app/utilities/error-analytics';
+import SearchHit from '../../components/SearchHit';
 import { InstantSearchNext } from 'react-instantsearch-nextjs';
 
 const searchClient = algoliasearch('SPV52PLJT9', process.env.NEXT_PUBLIC_ALGOLIA_API_KEY);
-
-// Define the icon components
-const SiteIcon = () => (
-  <img src="/icons/site_icon.svg" className="h-9 w-9" alt="Site Icon" />
-);
-
-const PumpkinIcon = () => (
-  <img src="/icons/entry_icon.svg" className="h-9 w-9" alt="Pumpkin Icon" />
-);
-
-const GrowerIcon = () => (
-  <img src="/icons/grower_icon.svg" className="h-9 w-9" alt="Grower Icon" />
-);
-
-const RightArrowIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 ml-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-  </svg>
-);
-
-// Modify the Hit component
-const Hit = ({ hit }) => {
-  const router = useRouter();
-  const { setGrowerName } = useContext(GrowerContext);
-
-  const getIcon = (collectionType) => {
-    switch (collectionType) {
-      case 'Stats_Sites':
-        return <SiteIcon />;
-      case 'Stats_Pumpkins':
-        return <PumpkinIcon />;
-      case 'Stats_Growers':
-        return <GrowerIcon />;
-      default:
-        return null;
-    }
-  };
-
-  const handleHitClick = () => {
-    trackUserEvent(GA_ACTIONS.SEARCH_CLICK, GA_CATEGORIES.SEARCH);
-    const collectionType = hit.path.split('/')[0];
-
-    switch (collectionType) {
-      case 'Stats_Growers':
-        setGrowerName(hit.objectID);
-        router.push(`/grower/${encodeURIComponent(hit.objectID)}`);
-        break;
-      case 'Stats_Pumpkins':
-        router.push(`/pumpkin-details/${encodeURIComponent(hit.objectID)}`);
-        break;
-      case 'Stats_Sites':
-        router.push(`/site-profile/${encodeURIComponent(hit.objectID)}`);
-        break;
-      default:
-        const errorMsg = 'Unknown collection type: ' + collectionType;
-        console.error(errorMsg);
-        trackError(errorMsg, GA_CATEGORIES.SEARCH, 'Search', GA_ACTIONS.SEARCH_CLICK);
-        break;
-    }
-  };
-
-  // Function to render details based on collection type
-  const renderDetails = () => {
-    const collectionType = hit.path.split('/')[0];
-    switch (collectionType) {
-      case 'Stats_Sites':
-        return (
-          <>
-            <div className="text-sm text-gray-600" style={{marginLeft: '-4.5rem'}}>
-              <span className="font-semibold">Site Record:</span> {hit['Site Record']} lbs
-            </div>
-            <div className="text-sm text-gray-600" style={{marginLeft: '-4.5rem'}}>
-              <span className="font-semibold">Total Entries:</span> {hit['Total Entries']}
-            </div>
-          </>
-        );
-      case 'Stats_Pumpkins':
-        return (
-          <>
-            <div className="text-sm text-gray-600" style={{marginLeft: '-4.5rem'}}>
-              <span className="font-semibold">Year:</span> {hit['year']}
-            </div>
-            <div className="text-sm text-gray-600" style={{marginLeft: '-4.5rem'}}>
-              <span className="font-semibold">Grower:</span> {hit['grower']}
-            </div>
-          </>
-        );
-      case 'Stats_Growers':
-        return (
-          <>
-            <div className="text-sm text-gray-600" style={{marginLeft: '-4.5rem'}}>
-              <span className="font-semibold">Lifetime Max Weight:</span> {hit['LifetimeMaxWeight']} lbs
-            </div>
-            <div className="text-sm text-gray-600" style={{marginLeft: '-4.5rem'}}>
-              <span className="font-semibold">Number Of Entries:</span> {hit['NumberOfEntries']}
-            </div>
-          </>
-        );
-      default:
-        const errorMsg = 'Unknown collection type: ' + collectionType;
-        console.error(errorMsg);
-        trackError(errorMsg, GA_CATEGORIES.SEARCH, 'Search', GA_ACTIONS.SEARCH_CLICK);
-        break;
-    }
-  };
-
-  const collectionType = hit.path.split('/')[0];
-  const Icon = getIcon(collectionType);
-
-  return (
-    <div
-      onClick={handleHitClick}
-      className="p-4 bg-white rounded shadow hover:shadow-md transition-shadow cursor-pointer mb-4 flex items-center mx-auto max-w-lg"
-    >
-      <div className="flex-shrink-0 mr-4">
-        {Icon}
-      </div>
-      <div className="flex-grow">
-        <h3 className="text-lg font-semibold">{hit.objectID}</h3>
-        {renderDetails()}
-      </div>
-      <RightArrowIcon />
-    </div>
-  );
-};
 
 const SearchPage = () => {
   return (
@@ -161,11 +33,12 @@ const SearchPage = () => {
               />
             </svg>
             <SearchBox
+              aria-label="Search for growers, pumpkins, or sites"
               placeholder="Search for growers, pumpkins, or sites..."
             />
           </div>
         </div>
-        <Hits hitComponent={Hit} classNames={{
+        <Hits hitComponent={SearchHit} classNames={{
           root: 'p-5',
           list: 'flex flex-col',
           item: 'mb-2'
